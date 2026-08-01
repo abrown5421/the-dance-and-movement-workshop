@@ -44,6 +44,7 @@ export const Alert: React.FC<ManagedAlertProps> = ({ alertData, onDismiss, onExi
       });
       return () => clearTimeout(fallback);
     }
+    return undefined;
   }, [alertData.open, controller, onExited]);
 
   useEffect(() => {

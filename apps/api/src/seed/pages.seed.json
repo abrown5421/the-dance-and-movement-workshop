@@ -48,6 +48,30 @@
     "seedPolicy": "once"
   },
   {
+    "key": "policies",
+    "path": "/policies",
+    "componentKey": "PoliciesPage",
+    "entry": "fadeIn",
+    "exit": "fadeOut",
+    "entrySpeed": "fast",
+    "exitSpeed": "fast",
+    "bg": "surface",
+    "color": "surface-contrast",
+    "navigation": {
+      "label": "Policies",
+      "location": "main",
+      "order": 5,
+      "authenticated": false,
+      "anonymous": false,
+      "isButton": false,
+      "resolveNavPath": null
+    },
+    "centered": false,
+    "is_system_page": false,
+    "isActive": true,
+    "seedPolicy": "once"
+  },
+  {
     "key": "login",
     "path": "/auth/login",
     "componentKey": "LoginPage",

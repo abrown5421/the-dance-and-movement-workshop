@@ -9,3 +9,5 @@ export * from './lib/classes-page/index';
 export * from './lib/contact-page/index';
 
 export * from './lib/instructors/index';
+
+export * from './lib/policies/index';
