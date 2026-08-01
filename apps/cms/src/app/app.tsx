@@ -1,5 +1,5 @@
 import { TransitionRouter, NavigationLink, useNavigation, navigationService } from '@inithium/router';
-import { Box, Navbar, Text, Loader, Alert, FontLoader, useDarkMode } from '@inithium/ui';
+import { Box, Navbar, Text, Loader, Alert, FontLoader } from '@inithium/ui';
 import React, { useEffect, useMemo } from 'react';
 import {
   useReadAllPagesQuery,

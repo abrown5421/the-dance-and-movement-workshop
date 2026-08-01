@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Loader, Text, Pagination, Input, Select, Button } from '@inithium/ui';
-import { ClassCard } from './class-card';
+import { ClassGrid } from './class-grid';
+import { AgeBracketSelector } from './age-bracket-selector';
+import { DayOfWeekSelector } from './day-of-week-selector';
+import { countByAgeBracket, countByDay, filterByAgeBracket, filterByDay, WeekDay } from './classes.taxonomy';
 import {
   useReadAllClassesQuery,
   useReadClassFilterOptionsQuery,
@@ -8,7 +11,16 @@ import {
 } from '@inithium/store';
 
 const ITEMS_PER_PAGE = 12;
+const GROUPED_VIEW_LIMIT = 100;
 const SEARCH_DEBOUNCE_MS = 300;
+
+type ViewMode = 'all' | 'age' | 'day';
+
+const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
+  { value: 'all', label: 'All Classes' },
+  { value: 'age', label: 'By Age Group' },
+  { value: 'day', label: 'By Day of Week' },
+];
 
 const useDebouncedValue = <T,>(value: T, delayMs: number): T => {
   const [debounced, setDebounced] = useState(value);
@@ -28,6 +40,9 @@ const ClassesPage: React.FC = () => {
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [viewMode, setViewMode] = useState<ViewMode>('all');
+  const [ageBracketKey, setAgeBracketKey] = useState<string | null>(null);
+  const [weekDay, setWeekDay] = useState<WeekDay | null>(null);
 
   const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
 
@@ -45,24 +60,45 @@ const ClassesPage: React.FC = () => {
     [filterOptions]
   );
 
-  const hasActiveFilters = Boolean(searchInput || category || startDate || endDate);
+  const hasActiveFilters = Boolean(searchInput || category || startDate || endDate || viewMode !== 'all');
 
-  const { data, isLoading, isFetching, isError } = useReadAllClassesQuery({
-    page,
-    limit: ITEMS_PER_PAGE,
+  const sharedQueryArgs = {
     q: debouncedSearch || undefined,
     category: category || undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
-  });
+  };
+
+  const isGroupedView = viewMode !== 'all';
+
+  const { data, isLoading, isFetching, isError } = useReadAllClassesQuery(
+    { page, limit: ITEMS_PER_PAGE, ...sharedQueryArgs },
+    { skip: isGroupedView }
+  );
+
+  const {
+    data: groupedData,
+    isLoading: isGroupedLoading,
+    isFetching: isGroupedFetching,
+    isError: isGroupedError,
+  } = useReadAllClassesQuery({ page: 1, limit: GROUPED_VIEW_LIMIT, ...sharedQueryArgs }, { skip: !isGroupedView });
 
   const [syncClasses, { isLoading: isSyncing }] = useSyncClassesMutation();
 
   useEffect(() => {
     syncClasses().catch(() => {});
   }, []);
-  
-  const isInitialLoading = isLoading || isSyncing;
+
+  const groupedClasses = groupedData?.data ?? [];
+  const ageBracketCounts = useMemo(() => countByAgeBracket(groupedClasses), [groupedClasses]);
+  const dayCounts = useMemo(() => countByDay(groupedClasses), [groupedClasses]);
+  const classesForAgeBracket = useMemo(
+    () => filterByAgeBracket(groupedClasses, ageBracketKey),
+    [groupedClasses, ageBracketKey]
+  );
+  const classesForDay = useMemo(() => filterByDay(groupedClasses, weekDay), [groupedClasses, weekDay]);
+
+  const isInitialLoading = (isGroupedView ? isGroupedLoading : isLoading) || isSyncing;
 
   if (isInitialLoading) {
     return (
@@ -72,7 +108,7 @@ const ClassesPage: React.FC = () => {
     );
   }
 
-  if (isError || !data) {
+  if ((isGroupedView ? isGroupedError || !groupedData : isError || !data)) {
     return (
       <Box padding="md" flex justify="center" align="center" className="h-m-nav">
         <Text variant="body" color="surface">
@@ -145,35 +181,57 @@ const ClassesPage: React.FC = () => {
                 fullWidth
                 onChange={(e) => setEndDate(e.target.value)}
               />
+
+              <Select
+                label="View"
+                options={VIEW_MODE_OPTIONS}
+                value={viewMode}
+                size="sm"
+                fullWidth
+                onChange={(e) => setViewMode(e.target.value as ViewMode)}
+              />
+
+              {viewMode === 'age' && (
+                <AgeBracketSelector activeKey={ageBracketKey} counts={ageBracketCounts} onSelect={setAgeBracketKey} />
+              )}
+
+              {viewMode === 'day' && (
+                <DayOfWeekSelector activeDay={weekDay} counts={dayCounts} onSelect={setWeekDay} />
+              )}
             </Box>
           </Box>
         </Box>
       </Box>
 
-      {data.data.length === 0 ? (
-        <Box padding="md" flex justify="center" align="center">
-          <Text variant="body" color="surface">
-            No classes match your filters.
-          </Text>
-        </Box>
-      ) : (
-        <Box
-          overrideClassName="flex flex-row flex-wrap gap-4 w-full items-stretch justify-start"
-          style={{ opacity: isFetching ? 0.6 : 1 }}
-        >
-          {data.data.map((danceClass) => (
-            <ClassCard key={danceClass._id} danceClass={danceClass} />
-          ))}
+      {viewMode === 'all' && (
+        <Box flex direction="col" className="gap-6 w-full">
+          <Box style={{ opacity: isFetching ? 0.6 : 1 }}>
+            <ClassGrid classes={data?.data ?? []} />
+          </Box>
+
+          {data && (
+            <Pagination
+              totalItems={data.meta.total}
+              itemsPerPage={data.meta.limit}
+              currentPage={data.meta.page}
+              onPageChange={setPage}
+              className="flex flex-row items-center justify-center"
+            />
+          )}
         </Box>
       )}
 
-      <Pagination
-        totalItems={data.meta.total}
-        itemsPerPage={data.meta.limit}
-        currentPage={data.meta.page}
-        onPageChange={setPage}
-        className="flex flex-row items-center justify-center"
-      />
+      {viewMode === 'age' && (
+        <Box style={{ opacity: isGroupedFetching ? 0.6 : 1 }}>
+          <ClassGrid classes={classesForAgeBracket} emptyMessage="No classes found for this age group." />
+        </Box>
+      )}
+
+      {viewMode === 'day' && (
+        <Box style={{ opacity: isGroupedFetching ? 0.6 : 1 }}>
+          <ClassGrid classes={classesForDay} emptyMessage="No classes meet on this day." />
+        </Box>
+      )}
     </Box>
   );
 };

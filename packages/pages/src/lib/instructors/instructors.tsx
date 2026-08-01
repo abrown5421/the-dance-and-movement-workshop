@@ -60,7 +60,7 @@ const Instructors: React.FC = () => {
     return (
       <Box padding="md" flex justify="center" align="center" overrideClassName="h-m-nav w-full">
         <Text variant="body" color="surface">
-          Unable to load instructor profiles at this time.
+          Unable to load faculty profiles at this time.
         </Text>
       </Box>
     );
@@ -70,10 +70,19 @@ const Instructors: React.FC = () => {
 
   return (
     <Box padding="md" className='h-m-nav flex flex-col gap-6 w-full box-border'>
+      <Box flex direction="col" className="gap-1 shrink-0">
+        <Text variant="h2" overrideClassName="primary-font font-bold tracking-tight">
+          Meet Our Faculty
+        </Text>
+        <Text variant="subtitle1" color="surface3-contrast" overrideClassName="opacity-70">
+          Our dance instructors and studio staff.
+        </Text>
+      </Box>
+
       {currentInstructorList.length === 0 ? (
         <Box padding="md" flex justify="center" align="center" overrideClassName="w-full flex-1 min-h-0">
           <Text variant="body" color="surface">
-            No instructors found in the records.
+            No faculty members found.
           </Text>
         </Box>
       ) : (

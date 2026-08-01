@@ -26,6 +26,16 @@ export default defineConfig(({ mode }) => {
       tsconfigPaths: true,
       conditions: ['@inithium/source', 'import', 'module', 'browser', 'default']
     },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-redux',
+        '@reduxjs/toolkit',
+        '@reduxjs/toolkit/query/react',
+        '@headlessui/react',
+      ],
+    },
     envPrefix: ['VITE_', 'API_', 'PORT', 'HOST'],
     define: {
       'process.env': {}

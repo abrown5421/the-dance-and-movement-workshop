@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Text } from '@inithium/ui';
 import { useUserQuery } from '@inithium/store';
 import type { Instructor } from '@inithium/types';
+import { getFacultyDisplayName, getFacultyInitials, getFacultyRoleTitle } from './faculty.utils';
 
 interface InstructorCardProps {
   instructor: Instructor;
@@ -15,26 +16,20 @@ const getApiBaseUrl = (): string => {
   return 'http://localhost:3000';
 };
 
-const getDefaultAvatar = (baseUrl: string): string => 
-  `${baseUrl}/api/assets/by-key/69e44c5e-c9f3-4509-ad62-f500d6b2601c.webp`;
-
-const getAvatarUrl = (baseUrl: string, avatarSrc?: string): string =>
-  avatarSrc
-    ? `${baseUrl}/${avatarSrc.replace(/^\//, '')}`
-    : getDefaultAvatar(baseUrl);
+const getAvatarUrl = (baseUrl: string, avatarSrc?: string): string | null =>
+  avatarSrc ? `${baseUrl}/${avatarSrc.replace(/^\//, '')}` : null;
 
 export const InstructorCard: React.FC<InstructorCardProps> = ({ instructor, heightClass }) => {
   const { data: linkedUser } = useUserQuery(instructor.user_id!, {
     skip: !instructor.user_id,
   });
 
-  const displayName = linkedUser
-    ? `${linkedUser.first_name} ${linkedUser.last_name}`
-    : `${instructor.firstName} ${instructor.lastName}`;
-
-  const title = instructor.position1 ?? '';
+  const displayName = getFacultyDisplayName(instructor, linkedUser);
+  const title = getFacultyRoleTitle(instructor);
+  const initials = getFacultyInitials(displayName);
 
   const imageUrl = getAvatarUrl(getApiBaseUrl(), linkedUser?.user_avatar?.src);
+  const hasPhoto = Boolean(imageUrl);
 
   const bio = linkedUser?.bio || 'Biography information forthcoming.';
 
@@ -43,11 +38,28 @@ export const InstructorCard: React.FC<InstructorCardProps> = ({ instructor, heig
       borderRadius="lg"
       overrideClassName={`relative overflow-hidden group select-none shadow-md border border-surface3-contrast/5 bg-surface4 ${heightClass} w-full`}
     >
-      <img
-        src={imageUrl}
-        alt={displayName}
-        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-      />
+      {hasPhoto ? (
+        <img
+          src={imageUrl!}
+          alt={displayName}
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      ) : (
+        <Box
+          flex
+          direction="col"
+          justify="center"
+          align="center"
+          overrideClassName="absolute inset-0 w-full h-full bg-gradient-to-br from-primary/25 to-surface3-contrast/10 gap-1"
+        >
+          <Text variant="h2" overrideClassName="primary-font font-bold text-primary/70">
+            {initials || '?'}
+          </Text>
+          <Text variant="caption" overrideClassName="text-[10px] uppercase tracking-wider opacity-50">
+            Photo coming soon
+          </Text>
+        </Box>
+      )}
       <Box
         flex
         direction="col"
