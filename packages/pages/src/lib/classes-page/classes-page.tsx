@@ -11,16 +11,8 @@ import {
 } from '@inithium/store';
 
 const ITEMS_PER_PAGE = 12;
-const GROUPED_VIEW_LIMIT = 100;
+const FETCH_LIMIT = 100;
 const SEARCH_DEBOUNCE_MS = 300;
-
-type ViewMode = 'all' | 'age' | 'day';
-
-const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
-  { value: 'all', label: 'All Classes' },
-  { value: 'age', label: 'By Age Group' },
-  { value: 'day', label: 'By Day of Week' },
-];
 
 const useDebouncedValue = <T,>(value: T, delayMs: number): T => {
   const [debounced, setDebounced] = useState(value);
@@ -40,7 +32,6 @@ const ClassesPage: React.FC = () => {
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [ageBracketKey, setAgeBracketKey] = useState<string | null>(null);
   const [weekDay, setWeekDay] = useState<WeekDay | null>(null);
 
@@ -48,7 +39,7 @@ const ClassesPage: React.FC = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, category, startDate, endDate]);
+  }, [debouncedSearch, category, startDate, endDate, ageBracketKey, weekDay]);
 
   const { data: filterOptions } = useReadClassFilterOptionsQuery();
 
@@ -60,28 +51,18 @@ const ClassesPage: React.FC = () => {
     [filterOptions]
   );
 
-  const hasActiveFilters = Boolean(searchInput || category || startDate || endDate || viewMode !== 'all');
+  const hasActiveFilters = Boolean(
+    searchInput || category || startDate || endDate || ageBracketKey || weekDay
+  );
 
-  const sharedQueryArgs = {
+  const { data, isLoading, isFetching, isError } = useReadAllClassesQuery({
+    page: 1,
+    limit: FETCH_LIMIT,
     q: debouncedSearch || undefined,
     category: category || undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
-  };
-
-  const isGroupedView = viewMode !== 'all';
-
-  const { data, isLoading, isFetching, isError } = useReadAllClassesQuery(
-    { page, limit: ITEMS_PER_PAGE, ...sharedQueryArgs },
-    { skip: isGroupedView }
-  );
-
-  const {
-    data: groupedData,
-    isLoading: isGroupedLoading,
-    isFetching: isGroupedFetching,
-    isError: isGroupedError,
-  } = useReadAllClassesQuery({ page: 1, limit: GROUPED_VIEW_LIMIT, ...sharedQueryArgs }, { skip: !isGroupedView });
+  });
 
   const [syncClasses, { isLoading: isSyncing }] = useSyncClassesMutation();
 
@@ -89,16 +70,30 @@ const ClassesPage: React.FC = () => {
     syncClasses().catch(() => {});
   }, []);
 
-  const groupedClasses = groupedData?.data ?? [];
-  const ageBracketCounts = useMemo(() => countByAgeBracket(groupedClasses), [groupedClasses]);
-  const dayCounts = useMemo(() => countByDay(groupedClasses), [groupedClasses]);
-  const classesForAgeBracket = useMemo(
-    () => filterByAgeBracket(groupedClasses, ageBracketKey),
-    [groupedClasses, ageBracketKey]
-  );
-  const classesForDay = useMemo(() => filterByDay(groupedClasses, weekDay), [groupedClasses, weekDay]);
+  const serverFilteredClasses = data?.data ?? [];
 
-  const isInitialLoading = (isGroupedView ? isGroupedLoading : isLoading) || isSyncing;
+  // Faceted option counts: each selector's counts reflect the other selector's current filter,
+  // so pill/option counts stay accurate as filters are combined.
+  const ageBracketCounts = useMemo(
+    () => countByAgeBracket(filterByDay(serverFilteredClasses, weekDay)),
+    [serverFilteredClasses, weekDay]
+  );
+  const dayCounts = useMemo(
+    () => countByDay(filterByAgeBracket(serverFilteredClasses, ageBracketKey)),
+    [serverFilteredClasses, ageBracketKey]
+  );
+
+  const filteredClasses = useMemo(
+    () => filterByDay(filterByAgeBracket(serverFilteredClasses, ageBracketKey), weekDay),
+    [serverFilteredClasses, ageBracketKey, weekDay]
+  );
+
+  const pagedClasses = useMemo(
+    () => filteredClasses.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE),
+    [filteredClasses, page]
+  );
+
+  const isInitialLoading = isLoading || isSyncing;
 
   if (isInitialLoading) {
     return (
@@ -108,7 +103,7 @@ const ClassesPage: React.FC = () => {
     );
   }
 
-  if ((isGroupedView ? isGroupedError || !groupedData : isError || !data)) {
+  if (isError || !data) {
     return (
       <Box padding="md" flex justify="center" align="center" className="h-m-nav">
         <Text variant="body" color="surface">
@@ -182,56 +177,27 @@ const ClassesPage: React.FC = () => {
                 onChange={(e) => setEndDate(e.target.value)}
               />
 
-              <Select
-                label="View"
-                options={VIEW_MODE_OPTIONS}
-                value={viewMode}
-                size="sm"
-                fullWidth
-                onChange={(e) => setViewMode(e.target.value as ViewMode)}
-              />
+              <AgeBracketSelector activeKey={ageBracketKey} counts={ageBracketCounts} onSelect={setAgeBracketKey} />
 
-              {viewMode === 'age' && (
-                <AgeBracketSelector activeKey={ageBracketKey} counts={ageBracketCounts} onSelect={setAgeBracketKey} />
-              )}
-
-              {viewMode === 'day' && (
-                <DayOfWeekSelector activeDay={weekDay} counts={dayCounts} onSelect={setWeekDay} />
-              )}
+              <DayOfWeekSelector activeDay={weekDay} counts={dayCounts} onSelect={setWeekDay} />
             </Box>
           </Box>
         </Box>
       </Box>
 
-      {viewMode === 'all' && (
-        <Box flex direction="col" className="gap-6 w-full">
-          <Box style={{ opacity: isFetching ? 0.6 : 1 }}>
-            <ClassGrid classes={data?.data ?? []} />
-          </Box>
-
-          {data && (
-            <Pagination
-              totalItems={data.meta.total}
-              itemsPerPage={data.meta.limit}
-              currentPage={data.meta.page}
-              onPageChange={setPage}
-              className="flex flex-row items-center justify-center"
-            />
-          )}
+      <Box flex direction="col" className="gap-6 w-full">
+        <Box style={{ opacity: isFetching ? 0.6 : 1 }}>
+          <ClassGrid classes={pagedClasses} emptyMessage="No classes match your filters." />
         </Box>
-      )}
 
-      {viewMode === 'age' && (
-        <Box style={{ opacity: isGroupedFetching ? 0.6 : 1 }}>
-          <ClassGrid classes={classesForAgeBracket} emptyMessage="No classes found for this age group." />
-        </Box>
-      )}
-
-      {viewMode === 'day' && (
-        <Box style={{ opacity: isGroupedFetching ? 0.6 : 1 }}>
-          <ClassGrid classes={classesForDay} emptyMessage="No classes meet on this day." />
-        </Box>
-      )}
+        <Pagination
+          totalItems={filteredClasses.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          currentPage={page}
+          onPageChange={setPage}
+          className="flex flex-row items-center justify-center"
+        />
+      </Box>
     </Box>
   );
 };
