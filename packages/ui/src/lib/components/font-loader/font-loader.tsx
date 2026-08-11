@@ -31,7 +31,7 @@ export const FontLoader: React.FC = () => {
       ${primaryUrl ? `
         @font-face {
           font-family: "CustomPrimary";
-          src: url("${primaryUrl}") format("truetype");
+          src: url("${primaryUrl}") format("woff2");
           font-display: swap;
         }
       ` : ''}
@@ -39,7 +39,7 @@ export const FontLoader: React.FC = () => {
       ${secondaryUrl ? `
         @font-face {
           font-family: "CustomSecondary";
-          src: url("${secondaryUrl}") format("truetype");
+          src: url("${secondaryUrl}") format("woff2");
           font-display: swap;
         }
       ` : ''}

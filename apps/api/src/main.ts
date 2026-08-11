@@ -6,6 +6,7 @@ dotenv.config({ path: path.resolve(__dirname, '..', '..', '..', '.env') });
 process.env['ASSETS_ROOT'] = path.resolve(__dirname, 'assets');
 
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { z } from 'zod';
@@ -141,6 +142,8 @@ const fileManagerRouter = createFileManagerRouter([
 ]);
 
 const app = express();
+
+app.use(compression());
 
 app.use(
   cors({
